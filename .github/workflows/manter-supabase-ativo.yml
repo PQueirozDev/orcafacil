@@ -1,0 +1,31 @@
+# Mantém o projeto Supabase (plano gratuito) ativo: sem atividade no banco por ~7 dias ele é pausado
+# e o login do site para de funcionar. Esta tarefa faz uma leitura simples a cada 3 dias.
+# A chave usada é a publicável (já pública no site); com RLS, a resposta para visitante é sempre [].
+name: Manter Supabase ativo
+
+on:
+  schedule:
+    - cron: "17 12 */3 * *" # a cada 3 dias, 12:17 UTC
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: https://tuysvtplqmalhfztnxfe.supabase.co
+      SUPABASE_PUBLISHABLE_KEY: sb_publishable_56nOCdH7sNBRf01-HzMViQ_Bp7BUmJj
+    steps:
+      - name: Consultar o banco
+        run: |
+          status=$(curl -sS -o resposta.txt -w "%{http_code}" --retry 3 --retry-delay 20 \
+            "$SUPABASE_URL/rest/v1/perfis?select=id&limit=1" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY")
+          echo "HTTP $status"
+          if [ "$status" != "200" ]; then
+            cat resposta.txt
+            echo "::error::Supabase não respondeu 200 (projeto pausado?). Reative em https://supabase.com/dashboard/project/tuysvtplqmalhfztnxfe"
+            exit 1
+          fi
